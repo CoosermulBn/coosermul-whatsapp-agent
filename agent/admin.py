@@ -84,6 +84,17 @@ PLANTILLAS_DISPONIBLES = {
             "mensaje. Cualquier consulta, escríbenos por este medio. — Coosermul BN"
         ),
     },
+    "recordatorio_pago_gratificacion_dic2026": {
+        "etiqueta": "Recordatorio de pago (préstamo con gratificación dic 2026)",
+        "idioma": "es",
+        "variables": ["Nombre del socio", "Monto del préstamo (S/)"],
+        "ejemplo": ["Juan Pérez", "1,500.00"],
+        "vista_previa": (
+            "Señor(a) {{1}}, se le hace recordar que se le otorgó un préstamo "
+            "de S/ {{2}} para pagar con la gratificación de diciembre del 2026. "
+            "El plazo vence indefectiblemente el 10-12-2026. — Coosermul BN"
+        ),
+    },
     "tramite_aprobado": {
         "etiqueta": "Trámite / crédito aprobado",
         "idioma": "es_PE",
