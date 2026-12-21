@@ -45,6 +45,7 @@ from agent.tools import (
     resolver_info_institucional,
     resolver_cuentas_abono,
     resolver_paquete_navidad,
+    resolver_actas_sorteos_2026,
     ruta_completa,
     links_asesores,
     botones_asesores,
@@ -381,6 +382,24 @@ def _cuentas_ya_enviadas(historial: list[dict]) -> bool:
 # código con un agradecimiento. Las preguntas o cualquier otro tema siguen
 # su camino normal (Claude), y si piden pagar, las cuentas de abono.
 MARCADOR_PLANTILLA_ANIVERSARIO = "[plantilla enviada: Saludo 49 aniversario (tarjeta)]"
+# El saludo de Navidad y Año Nuevo 2027 (tarjeta) se trata igual: las felicitaciones
+# se contestan con un agradecimiento fijo.
+MARCADOR_PLANTILLA_NAVIDAD_TARJETA = "[plantilla enviada: Saludo Navidad y Año Nuevo 2027 (tarjeta)]"
+MENSAJE_AGRADECIMIENTO_NAVIDAD = (
+    "¡Muchas gracias por sus palabras! 🎄 Que pasen unas felices fiestas junto a "
+    "su familia. Le adjuntamos las actas de la Gran Rifa Anual 2026 y del Sorteo "
+    "del Buen Pagador 2026 (19 de diciembre), con los nombres de los ganadores 📎. "
+    "Cualquier consulta, escríbanos por este medio."
+)
+# Quien responde a la tarjeta preguntando por los sorteos también recibe las actas.
+_PALABRAS_SORTEOS = {"sorteo", "sorteos", "rifa", "rifas", "ganador", "ganadores", "ganadora",
+                     "acta", "actas", "pagador", "gane", "gano", "resultados", "resultado"}
+
+
+def _pregunta_por_sorteos(texto: str) -> bool:
+    t = unicodedata.normalize("NFKD", (texto or "").lower())
+    palabras = re.findall(r"[a-z]+", "".join(c for c in t if not unicodedata.combining(c)))
+    return any(p in _PALABRAS_SORTEOS for p in palabras)
 MENSAJE_AGRADECIMIENTO_ANIVERSARIO = (
     "¡Muchas gracias por sus palabras! 🎉 Seguimos trabajando por el bienestar "
     "de usted y su familia. Cualquier consulta, escríbanos por este medio."
@@ -389,11 +408,16 @@ _PALABRAS_FELICITACION = {
     "felicidades", "felicitaciones", "felicito", "felicitamos", "feliz", "gracias",
     "bendiciones", "bendiga", "bendecida", "bendecido", "saludos", "aniversario",
     "enhorabuena", "exitos", "exito", "adelante", "igualmente", "orgullo", "cumpleanos",
+    "navidad", "navidenas", "fiestas", "prospero", "bendecido", "familia", "amen",
 }
 
 
 def _es_primera_respuesta_a_aniversario(historial: list[dict]) -> bool:
     return bool(historial) and historial[-1]["content"].startswith(MARCADOR_PLANTILLA_ANIVERSARIO)
+
+
+def _es_primera_respuesta_a_navidad_tarjeta(historial: list[dict]) -> bool:
+    return bool(historial) and historial[-1]["content"].startswith(MARCADOR_PLANTILLA_NAVIDAD_TARJETA)
 
 
 def _es_felicitacion(texto: str) -> bool:
@@ -675,6 +699,23 @@ async def webhook_handler(request: Request):
                 await guardar_mensaje(msg.telefono, "assistant", respuesta)
                 await _enviar_texto(msg.telefono, respuesta)
                 logger.info(f"Respuesta a {msg.telefono} (aviso de morosidad): {respuesta}")
+                continue
+
+            # Respuesta al saludo de Navidad y Año Nuevo (tarjeta): felicitación
+            # o agradecimiento -> agradecimiento fijo.
+            # Junto con el agradecimiento van las actas de los sorteos del 19-12-2026.
+            if (_es_primera_respuesta_a_navidad_tarjeta(historial)
+                    and (_es_felicitacion(msg.texto) or _pregunta_por_sorteos(msg.texto))
+                    and not expresa_intencion_de_pago(msg.texto)):
+                await guardar_mensaje(msg.telefono, "user", msg.texto)
+                respuesta = MENSAJE_AGRADECIMIENTO_NAVIDAD
+                await guardar_mensaje(msg.telefono, "assistant", respuesta)
+                await _enviar_texto(msg.telefono, respuesta)
+                await _enviar_documentos(
+                    msg.telefono, resolver_actas_sorteos_2026(),
+                    "saludo navidad tarjeta", "actas de los sorteos 2026",
+                )
+                logger.info(f"Respuesta a {msg.telefono} (saludo navidad tarjeta): {respuesta}")
                 continue
 
             # Respuesta al saludo de aniversario: una felicitación o

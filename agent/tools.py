@@ -261,6 +261,13 @@ FORMATOS_CAMPANA_NAVIDAD = [
     "Campana Navidena 2026 - Bazar 3.png",
 ]
 
+# Actas (con los nombres de los ganadores) de la Gran Rifa Anual 2026 y del
+# Sorteo del Buen Pagador 2026, realizados el 19-12-2026.
+FORMATOS_ACTAS_SORTEOS_2026 = [
+    "Acta Gran Rifa Anual 2026.pdf",
+    "Acta Sorteo Buen Pagador 2026.pdf",
+]
+
 KNOWLEDGE_DIR = "knowledge"
 
 # Números de WhatsApp de los Asesores personales. Los links wa.me aceptan
@@ -355,6 +362,11 @@ def resolver_cuentas_abono() -> list[str]:
 def resolver_info_institucional() -> list[str]:
     """Retorna los archivos del paquete de información institucional (carta, tríptico, catálogo)."""
     return list(FORMATOS_INFO_INSTITUCIONAL)
+
+
+def resolver_actas_sorteos_2026() -> list[str]:
+    """Retorna las actas de la Gran Rifa Anual y del Sorteo del Buen Pagador 2026."""
+    return list(FORMATOS_ACTAS_SORTEOS_2026)
 
 
 def resolver_paquete_navidad() -> list[str]:

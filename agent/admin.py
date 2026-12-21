@@ -182,6 +182,20 @@ PLANTILLAS_DISPONIBLES = {
             "General, Coosermul BN"
         ),
     },
+    "saludo_navidad_anio_nuevo_2027": {
+        "etiqueta": "Saludo Navidad y Año Nuevo 2027 (tarjeta)",
+        "idioma": "es",
+        "variables": [],
+        "imagen_header": {
+            "ruta": os.path.join("data", "plantillas_media", "tarjeta_navidad_2027.jpg"),
+        },
+        "vista_previa": (
+            "[Tarjeta de saludo de Navidad y Año Nuevo 2027]\n\nEstimados socios, "
+            "directivos y trabajadores: Coosermul BN les desea una Feliz Navidad y un "
+            "próspero Año Nuevo 2027. ¡Gracias por ser parte de nuestra cooperativa! "
+            "— Gerencia General, Coosermul BN"
+        ),
+    },
     "fe_erratas_bolsa_navidena_2026": {
         "etiqueta": "Fe de erratas Bolsa Navideña (lámina corregida)",
         "idioma": "es",

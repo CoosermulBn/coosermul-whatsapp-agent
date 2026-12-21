@@ -174,6 +174,26 @@ def probar():
     r = escribe("51900000013", "gracias, quiero pagar mi cuota, donde deposito")
     check("10c pide pagar: cuentas", docs(r) == [CUENTAS])
 
+    # 11) saludo de Navidad y Año Nuevo (tarjeta): felicitación -> agradecimiento fijo;
+    #     pregunta -> Claude
+    reg2 = "[plantilla enviada: Saludo Navidad y Año Nuevo 2027 (tarjeta)] "
+    guardar("51900000014", "humano", reg2)
+    r = escribe("51900000014", "Igualmente, Feliz Navidad y próspero año nuevo para todos")
+    ACTAS = ["Acta Gran Rifa Anual 2026.pdf", "Acta Sorteo Buen Pagador 2026.pdf"]
+    check("11 navidad: agradecimiento fijo + 2 actas",
+          textos(r) == [main.MENSAJE_AGRADECIMIENTO_NAVIDAD] and docs(r) == ACTAS)
+    guardar("51900000015", "humano", reg2)
+    r = escribe("51900000015", "gracias, cuándo abren en enero?")
+    check("11b navidad pregunta: Claude, sin actas", textos(r) == ["RESPUESTA_DE_CLAUDE"] and docs(r) == [])
+    guardar("51900000016", "humano", reg2)
+    r = escribe("51900000016", "Quiénes ganaron la rifa")
+    check("11c navidad: pregunta por la rifa recibe actas", docs(r) == ACTAS)
+    r = escribe("51900000014", "gracias")
+    check("11d navidad: no reenvía actas en el segundo mensaje", docs(r) == [])
+    import os
+    check("11e PDFs de actas existen en knowledge",
+          all(os.path.exists(os.path.join("knowledge", a)) for a in ACTAS))
+
     return fallos
 
 
