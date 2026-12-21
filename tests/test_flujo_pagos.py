@@ -169,7 +169,7 @@ def probar():
     check("10 felicitacion: agradecimiento fijo", textos(r) == [main.MENSAJE_AGRADECIMIENTO_ANIVERSARIO] and docs(r) == [])
     guardar("51900000012", "humano", reg)
     r = escribe("51900000012", "gracias, cuándo es el sorteo?")
-    check("10b pregunta: la atiende Claude", textos(r) == ["RESPUESTA_DE_CLAUDE"])
+    check("10b pregunta por el sorteo: recibe actas", docs(r) == ["Acta Gran Rifa Anual 2026.pdf", "Acta Sorteo Buen Pagador 2026.pdf"])
     guardar("51900000013", "humano", reg)
     r = escribe("51900000013", "gracias, quiero pagar mi cuota, donde deposito")
     check("10c pide pagar: cuentas", docs(r) == [CUENTAS])
@@ -190,6 +190,25 @@ def probar():
     check("11c navidad: pregunta por la rifa recibe actas", docs(r) == ACTAS)
     r = escribe("51900000014", "gracias")
     check("11d navidad: no reenvía actas en el segundo mensaje", docs(r) == [])
+    # 12) resultados de los sorteos: en cualquier chat (sin plantilla previa) -> 2 actas
+    for i, frase in enumerate([
+        "Buenas tardes, quisiera saber los resultados de los sorteos",
+        "Ya salieron los ganadores?",
+        "resultado de la rifa anual por favor",
+        "Mandame el acta del sorteo del buen pagador",
+    ]):
+        tel = f"519000001{i + 1}0"
+        r = escribe(tel, frase)
+        check(f"12.{i + 1} sorteos '{frase[:30]}': texto + 2 actas",
+              textos(r) == [main.MENSAJE_ACTAS_SORTEOS] and docs(r) == ACTAS)
+    for i, frase in enumerate(["Cuándo es el sorteo?", "gané algo?", "quien ganó la refrigeradora", "hubo rifa este año"]):
+        r = escribe(f"519000015{i}0", frase)
+        check(f"12.5.{i + 1} '{frase}': actas", docs(r) == ACTAS)
+    for i, frase in enumerate(["Cuál es el resultado de mi solicitud de crédito", "Siendo buen pagador, qué tasa me dan en un crédito", "horario de atención"]):
+        r = escribe(f"519000017{i}0", frase)
+        check(f"12.7.{i + 1} '{frase[:35]}': sin actas", docs(r) == [])
+    r = escribe("51900000160", "Hola, quiero ver los resultados de los sorteos y pagar mi cuota, donde deposito")
+    check("12.6 pide pagar: cuentas, no actas", docs(r) == [CUENTAS])
     import os
     check("11e PDFs de actas existen en knowledge",
           all(os.path.exists(os.path.join("knowledge", a)) for a in ACTAS))

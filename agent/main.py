@@ -391,15 +391,42 @@ MENSAJE_AGRADECIMIENTO_NAVIDAD = (
     "del Buen Pagador 2026 (19 de diciembre), con los nombres de los ganadores 📎. "
     "Cualquier consulta, escríbanos por este medio."
 )
-# Quien responde a la tarjeta preguntando por los sorteos también recibe las actas.
-_PALABRAS_SORTEOS = {"sorteo", "sorteos", "rifa", "rifas", "ganador", "ganadores", "ganadora",
-                     "acta", "actas", "pagador", "gane", "gano", "resultados", "resultado"}
+# En CUALQUIER chat, quien pregunta por los resultados / ganadores / actas de los
+# sorteos (Gran Rifa Anual y Buen Pagador 2026) recibe automáticamente las 2 actas.
+MENSAJE_ACTAS_SORTEOS = (
+    "Con gusto. Le adjuntamos las actas de la Gran Rifa Anual 2026 y del Sorteo "
+    "del Buen Pagador 2026 (19 de diciembre), con los nombres de los ganadores 📎. "
+    "Cualquier consulta, escríbanos por este medio."
+)
+# Prefijos: sorteo/sorteos/sorteado/sortearon..., rifa/rifas/rifado..., ganador/ganadora/ganado...
+_PREFIJOS_SORTEO = ("sorte", "rifa", "rifo", "ganad")
+# Palabras exactas: ¿gané?, ¿ganó?, ganaron, ganamos, acta(s).
+_PALABRAS_SORTEO_EXACTAS = {"gane", "gano", "ganaron", "ganamos", "acta", "actas"}
+# "buen pagador" solo cuenta con palabras del sorteo (también es un tema de créditos).
+_PALABRAS_PREMIO_PAGADOR = {"bono", "bonos", "vale", "vales", "premio", "premios", "pavo", "pavos"}
+# "resultado(s)" solo cuenta si el mensaje no habla de otro trámite.
+_PALABRAS_OTRO_TRAMITE = {
+    "credito", "creditos", "prestamo", "prestamos", "solicitud", "solicitudes", "tramite",
+    "tramites", "evaluacion", "aprobado", "aprobacion", "descuento", "descuentos", "pago", "pagos",
+    "deposito", "saldo", "cuenta", "cuenta", "inscripcion", "ingreso", "analisis", "examen",
+    "medico", "laboratorio", "odontologico", "reclamo", "planilla",
+}
 
 
-def _pregunta_por_sorteos(texto: str) -> bool:
+def pide_resultados_de_sorteos(texto: str) -> bool:
+    """True si el mensaje se relaciona con los sorteos (rifa anual / buen pagador):
+    resultados, quién ganó, ¿gané?, los ganadores, rifa, sorteo, actas, etc."""
     t = unicodedata.normalize("NFKD", (texto or "").lower())
-    palabras = re.findall(r"[a-z]+", "".join(c for c in t if not unicodedata.combining(c)))
-    return any(p in _PALABRAS_SORTEOS for p in palabras)
+    palabras = set(re.findall(r"[a-z]+", "".join(c for c in t if not unicodedata.combining(c))))
+    if any(p.startswith(_PREFIJOS_SORTEO) for p in palabras):
+        return True
+    if palabras & _PALABRAS_SORTEO_EXACTAS:
+        return True
+    if "pagador" in palabras and palabras & _PALABRAS_PREMIO_PAGADOR:
+        return True
+    if palabras & {"resultado", "resultados"} and not palabras & _PALABRAS_OTRO_TRAMITE:
+        return True
+    return False
 MENSAJE_AGRADECIMIENTO_ANIVERSARIO = (
     "¡Muchas gracias por sus palabras! 🎉 Seguimos trabajando por el bienestar "
     "de usted y su familia. Cualquier consulta, escríbanos por este medio."
@@ -613,6 +640,20 @@ async def webhook_handler(request: Request):
             # (brain.py agrega el mensaje actual, evitando duplicados)
             historial = await obtener_historial(msg.telefono)
 
+            # Pregunta por los resultados / ganadores / actas de los sorteos 2026:
+            # se envían automáticamente las 2 actas en PDF, en cualquier chat.
+            if pide_resultados_de_sorteos(msg.texto) and not expresa_intencion_de_pago(msg.texto):
+                await guardar_mensaje(msg.telefono, "user", msg.texto)
+                respuesta = MENSAJE_ACTAS_SORTEOS
+                await guardar_mensaje(msg.telefono, "assistant", respuesta)
+                await _enviar_texto(msg.telefono, respuesta)
+                await _enviar_documentos(
+                    msg.telefono, resolver_actas_sorteos_2026(),
+                    "pregunta por resultados de sorteos", "actas de los sorteos 2026",
+                )
+                logger.info(f"Respuesta a {msg.telefono} (resultados de sorteos): actas enviadas")
+                continue
+
             # Primera respuesta a la plantilla de autorización de info:
             # manejo 100% determinístico, sin pasar por Claude (ver nota
             # arriba en MARCADOR_PLANTILLA_AUTORIZACION).
@@ -704,8 +745,7 @@ async def webhook_handler(request: Request):
             # Respuesta al saludo de Navidad y Año Nuevo (tarjeta): felicitación
             # o agradecimiento -> agradecimiento fijo.
             # Junto con el agradecimiento van las actas de los sorteos del 19-12-2026.
-            if (_es_primera_respuesta_a_navidad_tarjeta(historial)
-                    and (_es_felicitacion(msg.texto) or _pregunta_por_sorteos(msg.texto))
+            if (_es_primera_respuesta_a_navidad_tarjeta(historial) and _es_felicitacion(msg.texto)
                     and not expresa_intencion_de_pago(msg.texto)):
                 await guardar_mensaje(msg.telefono, "user", msg.texto)
                 respuesta = MENSAJE_AGRADECIMIENTO_NAVIDAD
