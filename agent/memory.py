@@ -172,25 +172,35 @@ async def obtener_historial_completo(telefono: str) -> list[dict]:
         ]
 
 
-async def obtener_mensajes_sistema(limite: int = 500) -> list[dict]:
+async def obtener_fallos_con_plantilla() -> list[dict]:
     """
-    Lista los mensajes 'sistema' (alertas de entrega fallida reportadas
-    por Meta vía webhook de estado), del más reciente al más antiguo.
-    Para el informe de entregas fallidas en el panel /admin.
+    Todas las alertas de fallo ('sistema'), de la más reciente a la más antigua,
+    cada una con la última plantilla enviada a ese número antes del fallo
+    ("" si nunca se le envió una). Meta no dice qué mensaje falló, así que la
+    plantilla se deduce por el historial del chat.
     """
+    prefijo = "[plantilla enviada: "
     async with async_session() as session:
-        query = (
-            select(Mensaje)
+        fallos = (await session.execute(
+            select(Mensaje.telefono, Mensaje.content, Mensaje.timestamp)
             .where(Mensaje.role == "sistema")
             .order_by(Mensaje.timestamp.desc())
-            .limit(limite)
-        )
-        result = await session.execute(query)
-        mensajes = result.scalars().all()
-        return [
-            {"telefono": m.telefono, "content": m.content, "timestamp": m.timestamp}
-            for m in mensajes
-        ]
+        )).all()
+        envios: dict[str, list] = {}
+        for tel, content, ts in (await session.execute(
+            select(Mensaje.telefono, Mensaje.content, Mensaje.timestamp)
+            .where(Mensaje.role == "humano", Mensaje.content.startswith(prefijo, autoescape=True))
+            .order_by(Mensaje.timestamp.asc())
+        )).all():
+            envios.setdefault(tel, []).append((ts, content[len(prefijo):].split("]", 1)[0]))
+
+    resultado = []
+    for tel, content, ts in fallos:
+        previos = [e for e in envios.get(tel, []) if e[0] <= ts]
+        envio, plantilla = previos[-1] if previos else (None, "")
+        resultado.append({"telefono": tel, "content": content, "timestamp": ts,
+                          "plantilla": plantilla, "envio": envio})
+    return resultado
 
 
 async def obtener_respuestas_por_plantilla(marcador: str) -> list[dict]:

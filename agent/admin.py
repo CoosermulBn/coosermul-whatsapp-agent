@@ -33,7 +33,7 @@ from agent.memory import (
     limpiar_historial,
     obtener_adjunto,
     obtener_eventos_atencion,
-    obtener_mensajes_sistema,
+    obtener_fallos_con_plantilla,
     obtener_respuestas_por_plantilla,
 )
 from agent.providers import obtener_proveedor
@@ -567,14 +567,29 @@ async def panel_admin(usuario: str = Depends(_verificar_credenciales)):
 
 
 @router.get("/admin/fallos", response_class=HTMLResponse)
-async def panel_fallos(usuario: str = Depends(_verificar_credenciales)):
+async def panel_fallos(formato: str = "html", usuario: str = Depends(_verificar_credenciales)):
     """
     Lista todas las entregas fallidas reportadas por Meta (estado
     "failed" vía webhook) que se registraron como mensaje 'sistema' en
     cada chat, para poder revisarlas todas juntas sin entrar conversación
     por conversación.
     """
-    fallos = await obtener_mensajes_sistema()
+    fallos = await obtener_fallos_con_plantilla()
+    if formato == "csv":
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["Fecha del fallo (hora Lima)", "Tipo de plantilla", "Fecha del envío (hora Lima)",
+                    "Teléfono", "Nombre (padrón)", "Detalle del fallo"])
+        for f in fallos:
+            socio = identificar_socio_por_telefono(f["telefono"] or "")
+            w.writerow([_hora_lima(f["timestamp"]), f["plantilla"] or "(sin plantilla)",
+                        _hora_lima(f["envio"]) if f["envio"] else "", f["telefono"],
+                        socio["nombre"] if socio else "", f["content"]])
+        return Response(
+            content="\ufeff" + buf.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="entregas_fallidas.csv"'},
+        )
     filas = ""
     for f in fallos:
         tel = html.escape(f["telefono"] or "(desconocido)")
@@ -582,10 +597,11 @@ async def panel_fallos(usuario: str = Depends(_verificar_credenciales)):
         nombre_html = f'<span class="nombre-socio">{html.escape(socio["nombre"])}</span> · ' if socio else ""
         fecha = _hora_lima(f["timestamp"])
         detalle = html.escape(f["content"])
+        plantilla = html.escape(f["plantilla"] or "(sin plantilla)")
         filas += f"""
         <a class="conv" href="/admin/chat/{tel}">
           <div class="tel">{nombre_html}{tel}</div>
-          <div class="preview">{detalle}</div>
+          <div class="preview"><b>{plantilla}</b><br>{detalle}</div>
           <div class="meta">{fecha}</div>
         </a>
         """
@@ -605,6 +621,7 @@ async def panel_fallos(usuario: str = Depends(_verificar_credenciales)):
             (plantilla fuera de la ventana de 24h, número no tiene WhatsApp,
             plantilla rechazada, etc.) — {len(fallos)} en total.
           </div>
+          <div class="sub"><a href="/admin/fallos?formato=csv">Descargar en Excel (CSV)</a></div>
         </div>
       </div>
       {filas}

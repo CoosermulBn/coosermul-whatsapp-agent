@@ -593,7 +593,7 @@ async def generar_respuesta(mensaje: str, historial: list[dict]) -> dict:
     # desde el panel /admin) se mapean a "assistant" para que Claude tenga
     # continuidad de la conversación sin romper la llamada a la API. Los
     # mensajes "sistema" (alertas internas de entrega fallida, ver
-    # memory.obtener_mensajes_sistema) no son parte de la conversación con
+    # memory.obtener_fallos_con_plantilla) no son parte de la conversación con
     # el socio y se excluyen por completo: un rol distinto de user/assistant
     # hace que la API de Claude falle con TODO mensaje siguiente del socio
     # mientras ese mensaje siga dentro de las últimas 20 entradas del
